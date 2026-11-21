@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { getcurrentuser } from "../services/auth.sevice";
+import { getcurrentuser } from "../services/auth.service";
 import { setUserData } from "../Redux/UserSclice";
 
 const useGetCurrentUser = () => {

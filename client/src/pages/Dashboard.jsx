@@ -3,27 +3,29 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import useauth from "../hooks/useauth";
 import { setUserData } from "../Redux/UserSclice";
+import { useEffect, useState } from "react";
+import { getAllProjects } from "../services/project.service";
 
-const projects = [
-  {
-    name: "Living Room",
-    date: "Nov 16, 2026",
-    color: "#A3B18A",
-    image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=600",
-  },
-  {
-    name: "Bedroom Design",
-    date: "Nov 14, 2026",
-    color: "#D6C6B5",
-    image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=600",
-  },
-  {
-    name: "Modern Kitchen",
-    date: "Nov 12, 2026",
-    color: "#899B8A",
-    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600",
-  },
-];
+// const projects = [
+//   {
+//     name: "Living Room",
+//     date: "Nov 16, 2026",
+//     color: "#A3B18A",
+//     image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=600",
+//   },
+//   {
+//     name: "Bedroom Design",
+//     date: "Nov 14, 2026",
+//     color: "#D6C6B5",
+//     image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=600",
+//   },
+//   {
+//     name: "Modern Kitchen",
+//     date: "Nov 12, 2026",
+//     color: "#899B8A",
+//     image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600",
+//   },
+// ];
 
 const colors = [
   "#526B50",
@@ -39,6 +41,21 @@ function Dashboard() {
   const dispatch = useDispatch();
   const { logouthandler } = useauth();
 
+  const [projects, setProjects] = useState([])
+
+  useEffect(()=>{
+    const fetchdata = async()=>{
+      try {
+        const response = await getAllProjects()
+        setProjects(response.projects)
+
+      } catch (error) {
+        console.log(error)
+      }
+    }
+    fetchdata()
+  },[])
+
   const handleLogout = async () => {
     try {
       await logouthandler();
@@ -48,6 +65,11 @@ function Dashboard() {
       console.log(err);
     }
   };
+
+  const viewallproject =()=>{
+  navigate("/allprojects")
+  }
+
   const userdata = useSelector((state) => state.user.userData);
 
   return (
@@ -113,7 +135,9 @@ function Dashboard() {
             </p>
           </div>
 
-          <button className="bg-[#526B50] text-white px-5 py-3 rounded-lg text-sm hover:bg-[#405640] transition">
+          <button 
+          onClick={()=>{navigate("/create")}}
+          className="bg-[#526B50] text-white px-5 py-3 rounded-lg text-sm hover:bg-[#405640] transition">
             + New Project
           </button>
         </header>
@@ -142,7 +166,7 @@ function Dashboard() {
         {/* Stats */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
           {[
-            ["Total Projects", "12"],
+            ["Total Projects", projects.length],
             ["Saved Designs", "08"],
             ["Favorite Colors", "06"],
           ].map(([title, value]) => (
@@ -157,19 +181,21 @@ function Dashboard() {
         <section className="mb-10">
           <div className="flex justify-between items-center mb-5">
             <h2 className="text-xl font-semibold">Recent Projects</h2>
-            <a href="#" className="text-sm text-[#526B50] font-medium">
+            <button 
+            onClick={viewallproject}
+             className="text-sm text-[#526B50] font-medium">
               View all →
-            </a>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {projects.map((project) => (
+            {projects.slice(0, 3).map((project) => (
               <div
                 key={project.name}
                 className="bg-white rounded-xl overflow-hidden border group"
               >
                 <img
-                  src={project.image}
+                  src={project.image_url}
                   alt={project.name}
                   className="w-full h-48 object-cover group-hover:scale-105 transition duration-300"
                 />
@@ -179,12 +205,12 @@ function Dashboard() {
                     <h3 className="font-semibold">{project.name}</h3>
                     <div
                       className="w-6 h-6 rounded-full border"
-                      style={{ backgroundColor: project.color }}
+                      style={{ backgroundColor: project.details?.hex }}
                     />
                   </div>
 
                   <p className="text-xs text-gray-400 mt-2">
-                    Last edited: {project.date}
+                  Last edited: {new Date(project.updatedAt).toLocaleDateString()}
                   </p>
                 </div>
               </div>

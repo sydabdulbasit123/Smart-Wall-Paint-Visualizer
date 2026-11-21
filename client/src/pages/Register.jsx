@@ -7,7 +7,7 @@ import { useDispatch } from "react-redux";
 
 function Register() {
   const navigate = useNavigate();
-  const dispatch = useDispatch;
+  const dispatch = useDispatch();
 
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");

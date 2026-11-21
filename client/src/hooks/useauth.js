@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { LoginUser, logoutUser, registerUser } from "../services/auth.sevice";
+import { LoginUser, logoutUser, registerUser } from "../services/auth.service";
 
 const useauth = () => {
   const [loading, setLoading] = useState(false);
