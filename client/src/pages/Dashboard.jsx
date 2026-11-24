@@ -1,31 +1,10 @@
 import { LogOut } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import useauth from "../hooks/useauth";
 import { setUserData } from "../Redux/UserSclice";
 import { useEffect, useState } from "react";
 import { getAllProjects } from "../services/project.service";
-
-// const projects = [
-//   {
-//     name: "Living Room",
-//     date: "Nov 16, 2026",
-//     color: "#A3B18A",
-//     image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=600",
-//   },
-//   {
-//     name: "Bedroom Design",
-//     date: "Nov 14, 2026",
-//     color: "#D6C6B5",
-//     image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=600",
-//   },
-//   {
-//     name: "Modern Kitchen",
-//     date: "Nov 12, 2026",
-//     color: "#899B8A",
-//     image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600",
-//   },
-// ];
 
 const colors = [
   "#526B50",
@@ -37,24 +16,28 @@ const colors = [
 ];
 
 function Dashboard() {
+  const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { logouthandler } = useauth();
 
-  const [projects, setProjects] = useState([])
+  const [projects, setProjects] = useState([]);
 
-  useEffect(()=>{
-    const fetchdata = async()=>{
+  const userdata = useSelector((state) => state.user.userData.userdata);
+
+  const username = userdata.name || user;
+
+  useEffect(() => {
+    const fetchdata = async () => {
       try {
-        const response = await getAllProjects()
-        setProjects(response.projects)
-
+        const response = await getAllProjects();
+        setProjects(response.projects);
       } catch (error) {
-        console.log(error)
+        console.log(error);
       }
-    }
-    fetchdata()
-  },[])
+    };
+    fetchdata();
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -66,11 +49,9 @@ function Dashboard() {
     }
   };
 
-  const viewallproject =()=>{
-  navigate("/allprojects")
-  }
-
-  const userdata = useSelector((state) => state.user.userData);
+  const viewallproject = () => {
+    navigate("/allprojects");
+  };
 
   return (
     <div className="min-h-screen bg-[#F8F8F5] text-gray-800 flex">
@@ -86,29 +67,29 @@ function Dashboard() {
 
         <nav className="space-y-2">
           {[
-            "Dashboard",
-            "My Projects",
-            "Explore Colors",
-            "Saved Designs",
-            "Settings",
-          ].map((item, index) => (
-            <a
-              key={item}
-              href={index === 0 ? "/dashboard" : "#"}
+            { label: "Dashboard", path: "/dashboard" },
+            { label: "My Projects", path: "/allprojects" },
+            { label: "Explore Colors", path: "/explore-colors" },
+            { label: "Saved Designs", path: "/saved-designs" },
+            { label: "Settings", path: "/settings" },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.path}
               className={`block px-4 py-3 rounded-lg text-sm transition ${
-                index === 0
+                location.pathname === item.path
                   ? "bg-[#EAF0E7] text-[#526B50] font-semibold"
                   : "text-gray-500 hover:bg-gray-100"
               }`}
             >
-              {item}
-            </a>
+              {item.label}
+            </Link>
           ))}
         </nav>
 
         <div className="mt-auto border-t pt-5">
           <div className="mb-4">
-            <p className="font-medium text-sm">{userdata?.name}</p>
+            <p className="font-medium text-sm capitalize">{username}</p>
             <p className="text-xs text-gray-400">Personal Account</p>
           </div>
 
@@ -135,9 +116,12 @@ function Dashboard() {
             </p>
           </div>
 
-          <button 
-          onClick={()=>{navigate("/create")}}
-          className="bg-[#526B50] text-white px-5 py-3 rounded-lg text-sm hover:bg-[#405640] transition">
+          <button
+            onClick={() => {
+              navigate("/create");
+            }}
+            className="bg-[#526B50] text-white px-5 py-3 rounded-lg text-sm hover:bg-[#405640] transition"
+          >
             + New Project
           </button>
         </header>
@@ -157,7 +141,12 @@ function Dashboard() {
               Upload your room photo and experiment with beautiful paint colors.
             </p>
 
-            <button className="bg-[#526B50] text-white px-5 py-3 rounded-lg text-sm">
+            <button
+              onClick={() => {
+                navigate("/allprojects");
+              }}
+              className="bg-[#526B50] text-white px-5 py-3 rounded-lg text-sm"
+            >
               Start Visualizing →
             </button>
           </div>
@@ -181,9 +170,10 @@ function Dashboard() {
         <section className="mb-10">
           <div className="flex justify-between items-center mb-5">
             <h2 className="text-xl font-semibold">Recent Projects</h2>
-            <button 
-            onClick={viewallproject}
-             className="text-sm text-[#526B50] font-medium">
+            <button
+              onClick={viewallproject}
+              className="text-sm text-[#526B50] font-medium"
+            >
               View all →
             </button>
           </div>
@@ -195,6 +185,7 @@ function Dashboard() {
                 className="bg-white rounded-xl overflow-hidden border group"
               >
                 <img
+                  onClick={() => navigate(`/visualizer/${project._id}`)}
                   src={project.image_url}
                   alt={project.name}
                   className="w-full h-48 object-cover group-hover:scale-105 transition duration-300"
@@ -210,7 +201,8 @@ function Dashboard() {
                   </div>
 
                   <p className="text-xs text-gray-400 mt-2">
-                  Last edited: {new Date(project.updatedAt).toLocaleDateString()}
+                    Last edited:{" "}
+                    {new Date(project.updatedAt).toLocaleDateString()}
                   </p>
                 </div>
               </div>

@@ -9,6 +9,7 @@ import CreateProject from "./pages/CreateProject";
 import MyProjects from "./pages/MyProjects";
 import EditProject from "./pages/EditProject";
 import Visualizer from "./pages/Visualizer";
+import SavedDesign from "./pages/SavedDesign";
 
 const App = () => {
   useGetCurrentUser();
@@ -34,6 +35,10 @@ const App = () => {
       <Route
         path="/visualizer/:id"
         element={userdata ? <Visualizer /> : <Login />}
+      />
+      <Route
+        path="/saved-design/:id"
+        element={userdata ? <SavedDesign /> : <Login />}
       />
     </Routes>
   );

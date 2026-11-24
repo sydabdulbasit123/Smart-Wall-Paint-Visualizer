@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import api from "../api/axios";
 import LoadingPage from "../components/LoadingPage";
 import { getOneProject, updateProject } from "../services/project.service";
 

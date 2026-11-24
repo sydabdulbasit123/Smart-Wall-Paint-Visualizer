@@ -170,18 +170,18 @@ const deleteProject = async (req, res) => {
 };
 
 const saveVisualizer = async (req, res) => {
+  let newFileId = "";
+
   try {
     const { id } = req.params;
-    const { colour, opacity, painted_image_url } = req.body;
+    const { colour, opacity } = req.body;
 
-    // Validation
-    if (!colour || opacity === undefined) {
+    if (!req.file) {
       return res.status(400).json({
-        message: "Colour and opacity are required",
+        message: "Painted image is required",
       });
     }
 
-    // Find project
     const project = await Project.findOne({
       _id: id,
       user: req.user.id,
@@ -193,22 +193,64 @@ const saveVisualizer = async (req, res) => {
       });
     }
 
-    // Update visualizer
-    project.visualizer.colour = colour;
-    project.visualizer.opacity = opacity;
+    // Validate opacity
+    const newOpacity =
+      opacity !== undefined ? Number(opacity) : project.visualizer.opacity;
 
-    if (painted_image_url !== undefined) {
-      project.visualizer.painted_image_url = painted_image_url;
+    if (!Number.isFinite(newOpacity) || newOpacity < 0 || newOpacity > 1) {
+      return res.status(400).json({
+        message: "Opacity must be between 0 and 1",
+      });
     }
 
+    // Store previous ImageKit file ID
+    const oldFileId = project.visualizer.image_file_id;
+
+    // Upload new painted image
+    const result = await imagekit.upload({
+      file: req.file.buffer,
+      fileName: `visual-${Date.now()}.png`,
+      folder: "/wallstudio/visuals",
+    });
+
+    newFileId = result.fileId;
+
+    // Replace previous visualizer data
+    project.visualizer.painted_image_url = result.url;
+    project.visualizer.image_file_id = result.fileId;
+    project.visualizer.opacity = newOpacity;
+
+    if (colour) {
+      project.visualizer.colour = colour;
+    }
+
+    // Save latest design in MongoDB
     await project.save();
 
+    // Delete previous ImageKit image after successful save
+    if (oldFileId && oldFileId !== newFileId) {
+      try {
+        await imagekit.deleteFile(oldFileId);
+      } catch (deleteError) {
+        console.log("Old Image Delete Error:", deleteError);
+      }
+    }
+
     return res.status(200).json({
-      message: "Visualizer saved successfully",
+      message: "Latest design saved successfully",
       visualizer: project.visualizer,
     });
   } catch (error) {
-    console.log(error);
+    console.log("Save Visualizer Error:", error);
+
+    // Clean up newly uploaded image if database save fails
+    if (newFileId) {
+      try {
+        await imagekit.deleteFile(newFileId);
+      } catch (deleteError) {
+        console.log("New Image Cleanup Error:", deleteError);
+      }
+    }
 
     return res.status(500).json({
       message: "Internal server error",
@@ -287,5 +329,5 @@ module.exports = {
   deleteProject,
   saveVisualizer,
   getVisualizer,
-  resetVisualizer
+  resetVisualizer,
 };

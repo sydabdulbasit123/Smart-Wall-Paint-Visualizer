@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Trash2,
   Pencil,
+  Eye,
 } from "lucide-react";
 import { getAllProjects } from "../services/project.service";
 import useproject from "../hooks/useproject";
@@ -114,6 +115,9 @@ function MyProjects() {
               >
                 <div className="overflow-hidden">
                   <img
+                    onClick={() => {
+                      navigate(`/visualizer/${project._id}`);
+                    }}
                     src={project.image_url}
                     alt={project.name}
                     className="w-full h-56 object-cover group-hover:scale-105 transition duration-300"
@@ -137,8 +141,8 @@ function MyProjects() {
                     Created: {new Date(project.createdAt).toLocaleDateString()}
                   </p>
                   <div>
-                    {/* EDIT AND DELETE BUTTON */}
-                    <div className="flex items-center gap-3 mt-4 pt-4 border-t">
+                    {/* EDIT, DELETE AND VIEW BUTTON */}
+                    <div className="flex flex-wrap items-center gap-3 mt-4 pt-4 border-t">
                       <button
                         type="button"
                         onClick={() => navigate(`/edit/${project._id}`)}
@@ -158,6 +162,18 @@ function MyProjects() {
                         <Trash2 size={15} />
                         Delete
                       </button>
+                      {project.visualizer?.painted_image_url && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/saved-design/${project._id}`)
+                          }
+                          className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-[#526B50] px-4 py-1 text-sm font-medium text-[#526B50] transition hover:bg-[#526B50] hover:text-white"
+                        >
+                          <Eye size={15} />
+                          View Design
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

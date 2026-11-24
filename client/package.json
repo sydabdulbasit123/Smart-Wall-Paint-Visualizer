@@ -12,6 +12,7 @@
   "dependencies": {
     "@reduxjs/toolkit": "^2.14.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@techstark/opencv-js": "^5.0.0-release.1",
     "axios": "^1.21.1",
     "lucide-react": "^1.73.0",
     "react": "^19.3.1",

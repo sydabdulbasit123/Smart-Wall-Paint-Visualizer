@@ -9,7 +9,7 @@ const {
   deleteProject,
   saveVisualizer,
   getVisualizer,
-  resetVisualizer
+  resetVisualizer,
 } = require("../controllers/project.controller");
 
 const projectRouter = router;
@@ -26,9 +26,13 @@ projectRouter.get("/all", authMiddleware, getProjects);
 projectRouter.get("/:id", authMiddleware, getSingleProject);
 projectRouter.patch("/:id", authMiddleware, updateProject);
 projectRouter.delete("/:id", authMiddleware, deleteProject);
-projectRouter.patch("/:id/visualize", authMiddleware, saveVisualizer);
+projectRouter.patch(
+  "/:id/visualize",
+  authMiddleware,
+  upload.single("image"),
+  saveVisualizer,
+);
 projectRouter.get("/:id/visualize", authMiddleware, getVisualizer);
 projectRouter.patch("/:id/visualize/reset", authMiddleware, resetVisualizer);
-
 
 module.exports = projectRouter;

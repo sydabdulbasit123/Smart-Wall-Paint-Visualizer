@@ -20,3 +20,11 @@ export const DeleteProject = async (id) => {
   const response = await api.delete(`/project/${id}`);
   return response.data;
 };
+export const saveVisualizer = async (id, visualizerData) => {
+  const response = await api.patch(`/project/${id}/visualize`, visualizerData);
+  return response.data;
+};
+export const getVisualizer = async (id) => {
+  const response = await api.get(`/project/${id}/visualize`);
+  return response.data;
+};

@@ -46,6 +46,10 @@ const projectSchema = new mongoose.Schema(
         type: String,
         default: "",
       },
+      image_file_id: {
+        type: String,
+        default: "",
+      },
       colour: {
         type: String,
         default: "#FFFFFF",
