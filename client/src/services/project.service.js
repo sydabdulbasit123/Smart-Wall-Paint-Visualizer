@@ -4,8 +4,8 @@ export const CreateProject = async (projectdata) => {
   const response = await api.post("/project/create", projectdata);
   return response.data;
 };
-export const getOneProject = async (id, projectdata) => {
-  const response = await api.get(`/project/${id}`, projectdata);
+export const getOneProject = async (id) => {
+  const response = await api.get(`/project/${id}`);
   return response.data;
 };
 export const getAllProjects = async () => {
@@ -26,5 +26,9 @@ export const saveVisualizer = async (id, visualizerData) => {
 };
 export const getVisualizer = async (id) => {
   const response = await api.get(`/project/${id}/visualize`);
+  return response.data;
+};
+export const resetVisualizer = async (id) => {
+  const response = await api.patch(`/project/${id}/visualize/reset`);
   return response.data;
 };

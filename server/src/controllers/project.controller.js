@@ -1,32 +1,38 @@
 const Project = require("../models/project.model");
+const Design = require("../models/design.model");
 const imagekit = require("../config/imagekit");
+
+// Never let a failed ImageKit cleanup break the main request
+const safeDeleteFile = async (fileId) => {
+  if (!fileId) return;
+  try {
+    await imagekit.deleteFile(fileId);
+  } catch (error) {
+    console.log("ImageKit delete error:", error.message);
+  }
+};
+
+const findOwnProject = (req) =>
+  Project.findOne({ _id: req.params.id, user: req.user.id });
 
 const createProject = async (req, res) => {
   try {
     const { name } = req.body;
 
-    // Validate project name
     if (!name || !name.trim()) {
-      return res.status(400).json({
-        message: "Project name is required",
-      });
+      return res.status(400).json({ message: "Project name is required" });
     }
 
-    // Validate image
     if (!req.file) {
-      return res.status(400).json({
-        message: "Please upload an image",
-      });
+      return res.status(400).json({ message: "Please upload an image" });
     }
 
-    // Upload image to ImageKit
     const result = await imagekit.upload({
       file: req.file.buffer,
       fileName: `${Date.now()}-${req.file.originalname}`,
       folder: "/wallstudio",
     });
 
-    // Save project in MongoDB
     const project = await Project.create({
       name: name.trim(),
       image_url: result.url,
@@ -34,84 +40,58 @@ const createProject = async (req, res) => {
       image_file_id: result.fileId,
     });
 
-    return res.status(201).json({
-      message: "Project created successfully",
-      project,
-    });
+    return res
+      .status(201)
+      .json({ message: "Project created successfully", project });
   } catch (error) {
     console.log("Create project error:", error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const getProjects = async (req, res) => {
   try {
-    const projects = await Project.find({
-      user: req.user.id,
-    }).sort({ createdAt: -1 });
-
-    res.status(200).json({
-      message: "Projects fetched successfully",
-      projects,
+    const projects = await Project.find({ user: req.user.id }).sort({
+      createdAt: -1,
     });
+    res.status(200).json({ message: "Projects fetched successfully", projects });
   } catch (error) {
     console.log(error);
-
-    res.status(500).json({
-      message: "Internal server error",
-    });
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const getSingleProject = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const project = await Project.findOne({
-      _id: id,
-      user: req.user.id,
-    });
+    const project = await findOwnProject(req);
 
     if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
+      return res.status(404).json({ message: "Project not found" });
     }
 
-    return res.status(200).json({
-      message: "Project fetched successfully",
-      project,
-    });
+    return res
+      .status(200)
+      .json({ message: "Project fetched successfully", project });
   } catch (error) {
     console.log(error);
-
-    res.status(500).json({
-      message: "Internal server error",
-    });
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const updateProject = async (req, res) => {
   try {
-    const { id } = req.params;
     const { name, details } = req.body;
-
-    const project = await Project.findOne({
-      _id: id,
-      user: req.user.id,
-    });
+    const project = await findOwnProject(req);
 
     if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
+      return res.status(404).json({ message: "Project not found" });
     }
 
     if (name !== undefined) {
-      project.name = name;
+      if (!String(name).trim()) {
+        return res.status(400).json({ message: "Project name is required" });
+      }
+      project.name = String(name).trim();
     }
 
     if (details) {
@@ -123,49 +103,40 @@ const updateProject = async (req, res) => {
 
     await project.save();
 
-    return res.status(200).json({
-      message: "Project updated successfully",
-      project,
-    });
+    return res
+      .status(200)
+      .json({ message: "Project updated successfully", project });
   } catch (error) {
     console.log("Update project error:", error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const deleteProject = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const project = await Project.findOne({
-      _id: id,
-      user: req.user.id,
-    });
+    const project = await findOwnProject(req);
 
     if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
+      return res.status(404).json({ message: "Project not found" });
     }
 
-    // Delete image from ImageKit
-    await imagekit.deleteFile(project.image_file_id);
+    // Remove both the original room photo and the painted design
+    await safeDeleteFile(project.image_file_id);
+    await safeDeleteFile(project.visualizer?.image_file_id);
 
-    // Delete project from MongoDB
-    await Project.findByIdAndDelete(id);
+    // ...and every saved design trial of this project
+    const designs = await Design.find({ project: project._id });
+    for (const design of designs) {
+      await safeDeleteFile(design.image_file_id);
+    }
+    await Design.deleteMany({ project: project._id });
 
-    return res.status(200).json({
-      message: "Project deleted successfully",
-    });
+    await Project.findByIdAndDelete(project._id);
+
+    return res.status(200).json({ message: "Project deleted successfully" });
   } catch (error) {
     console.log("Delete project error:", error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -173,49 +144,37 @@ const saveVisualizer = async (req, res) => {
   let newFileId = "";
 
   try {
-    const { id } = req.params;
     const { colour, opacity } = req.body;
 
     if (!req.file) {
-      return res.status(400).json({
-        message: "Painted image is required",
-      });
+      return res.status(400).json({ message: "Painted image is required" });
     }
 
-    const project = await Project.findOne({
-      _id: id,
-      user: req.user.id,
-    });
+    const project = await findOwnProject(req);
 
     if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
+      return res.status(404).json({ message: "Project not found" });
     }
 
-    // Validate opacity
     const newOpacity =
       opacity !== undefined ? Number(opacity) : project.visualizer.opacity;
 
     if (!Number.isFinite(newOpacity) || newOpacity < 0 || newOpacity > 1) {
-      return res.status(400).json({
-        message: "Opacity must be between 0 and 1",
-      });
+      return res
+        .status(400)
+        .json({ message: "Opacity must be between 0 and 1" });
     }
 
-    // Store previous ImageKit file ID
     const oldFileId = project.visualizer.image_file_id;
 
-    // Upload new painted image
     const result = await imagekit.upload({
       file: req.file.buffer,
-      fileName: `visual-${Date.now()}.png`,
+      fileName: `visual-${Date.now()}.jpg`,
       folder: "/wallstudio/visuals",
     });
 
     newFileId = result.fileId;
 
-    // Replace previous visualizer data
     project.visualizer.painted_image_url = result.url;
     project.visualizer.image_file_id = result.fileId;
     project.visualizer.opacity = newOpacity;
@@ -224,16 +183,10 @@ const saveVisualizer = async (req, res) => {
       project.visualizer.colour = colour;
     }
 
-    // Save latest design in MongoDB
     await project.save();
 
-    // Delete previous ImageKit image after successful save
     if (oldFileId && oldFileId !== newFileId) {
-      try {
-        await imagekit.deleteFile(oldFileId);
-      } catch (deleteError) {
-        console.log("Old Image Delete Error:", deleteError);
-      }
+      await safeDeleteFile(oldFileId);
     }
 
     return res.status(200).json({
@@ -242,35 +195,17 @@ const saveVisualizer = async (req, res) => {
     });
   } catch (error) {
     console.log("Save Visualizer Error:", error);
-
-    // Clean up newly uploaded image if database save fails
-    if (newFileId) {
-      try {
-        await imagekit.deleteFile(newFileId);
-      } catch (deleteError) {
-        console.log("New Image Cleanup Error:", deleteError);
-      }
-    }
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    await safeDeleteFile(newFileId);
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const getVisualizer = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const project = await Project.findOne({
-      _id: id,
-      user: req.user.id,
-    });
+    const project = await findOwnProject(req);
 
     if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
+      return res.status(404).json({ message: "Project not found" });
     }
 
     return res.status(200).json({
@@ -279,30 +214,24 @@ const getVisualizer = async (req, res) => {
     });
   } catch (error) {
     console.log(error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const resetVisualizer = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const project = await Project.findOne({
-      _id: id,
-      user: req.user.id,
-    });
+    const project = await findOwnProject(req);
 
     if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
+      return res.status(404).json({ message: "Project not found" });
     }
+
+    // Delete the painted image from ImageKit so it does not stay orphaned
+    await safeDeleteFile(project.visualizer?.image_file_id);
 
     project.visualizer = {
       painted_image_url: "",
+      image_file_id: "",
       colour: "#FFFFFF",
       opacity: 1,
     };
@@ -315,9 +244,7 @@ const resetVisualizer = async (req, res) => {
     });
   } catch (error) {
     console.log(error);
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 

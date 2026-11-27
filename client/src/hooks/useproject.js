@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CreateProject, DeleteProject } from "../services/project.service";
 
-const useproject = () => {
+const useProject = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -56,4 +56,4 @@ const useproject = () => {
   return {loading, error, createprojecthandler, DeleteProjecthandler };
 };
 
-export default useproject;
+export default useProject;

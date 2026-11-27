@@ -1,12 +1,13 @@
-const app = require("./src/app.js");
-const connectDB = require("./src/config/db.js");
 const dotenv = require("dotenv");
 dotenv.config();
 
-const port = process.env.PORT;
+const app = require("./src/app.js");
+const connectDB = require("./src/config/db.js");
 
-connectDB();
+const port = process.env.PORT || 8000;
 
-app.listen(port, () => {
-  console.log("sever is running is on ", port, "port");
+connectDB().then(() => {
+  app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
+  });
 });

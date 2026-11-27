@@ -1,6 +1,6 @@
-const mongooes = require("mongoose");
+const mongoose = require("mongoose");
 
-const UserSchema = new mongooes.Schema(
+const UserSchema = new mongoose.Schema(
   {
     name: {
       type: String,
@@ -21,7 +21,7 @@ const UserSchema = new mongooes.Schema(
       default: "user",
     },
     saved_project: {
-      type: mongooes.Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "Project",
     },
     favourites: {
@@ -39,6 +39,6 @@ const UserSchema = new mongooes.Schema(
   { timestamps: true },
 );
 
-const User = mongooes.model("User", UserSchema);
+const User = mongoose.model("User", UserSchema);
 
 module.exports = User;

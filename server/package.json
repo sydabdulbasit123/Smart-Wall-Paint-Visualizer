@@ -1,10 +1,13 @@
 {
   "name": "smart-wall-paint-visualizer",
   "version": "1.0.0",
-  "description": "",
+  "description": "WallStudio API - paint visualizer backend",
   "main": "server.js",
   "scripts": {
-    "dev": "npx nodemon server.js"
+    "start": "node server.js",
+    "dev": "npx nodemon server.js",
+    "make-admin": "node scripts/makeAdmin.js",
+    "seed:colors": "node scripts/seedColors.js"
   },
   "keywords": [],
   "author": "Abdul Basit",

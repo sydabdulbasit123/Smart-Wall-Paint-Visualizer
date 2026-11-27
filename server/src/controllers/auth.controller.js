@@ -1,103 +1,94 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user.model");
+const Session = require("../models/session.model");
+const Setting = require("../models/setting.model");
+
+const isProd = process.env.NODE_ENV === "production";
+
+// Cross-site cookies (client and API on different domains) need sameSite "none" + secure
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProd,
+  sameSite: isProd ? "none" : "lax",
+};
+
+const signToken = (userId) =>
+  jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "24h" });
+
+const setAuthCookie = (res, token) =>
+  res.cookie("token", token, {
+    ...cookieOptions,
+    maxAge: 24 * 60 * 60 * 1000,
+  });
 
 const register = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
-
-    // Check existing user
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
-      return res.status(401).json({
-        message: "User already exists",
-      });
+    const settings = await Setting.getMain();
+    if (!settings.allowRegistration) {
+      return res.status(403).json({ message: "Registration is currently closed" });
     }
-    // validation
+
+    const name = req.body.name?.trim();
+    const email = req.body.email?.trim().toLowerCase();
+    const { password } = req.body;
+
     if (!name || !email || !password) {
-      return res.status(400).json({
-        message: "All fields are required",
-      });
+      return res.status(400).json({ message: "All fields are required" });
     }
 
     if (password.length < 8) {
-      return res.status(400).json({
-        message: "Password must be at least 8 characters",
-      });
+      return res
+        .status(400)
+        .json({ message: "Password must be at least 8 characters" });
     }
 
-    // Hash password
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(409).json({ message: "User already exists" });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 12);
+    const user = await User.create({ name, email, password: hashedPassword });
 
-    // Create user
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-    });
-
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "24h",
-    });
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    });
+    await Session.create({ user: user._id });
+    setAuthCookie(res, signToken(user._id));
 
     res.status(201).json({
       message: "User registered successfully",
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-      },
+      user: { id: user._id, name: user.name, email: user.email, role: user.role },
     });
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
+    console.log("Register error:", error);
+    res.status(500).json({ message: "Internal server error" });
   }
 };
+
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const { password } = req.body;
 
-    // Check existing user
+    if (!email || !password) {
+      return res
+        .status(400)
+        .json({ message: "Email and password are required" });
+    }
+
     const existingUser = await User.findOne({ email });
 
-    if (!existingUser) {
-      return res.status(409).json({
-        message: "User not exists",
-      });
-    }
-
-    // Check password
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      existingUser.password,
-    );
+    // Same message for unknown email and wrong password (no user enumeration)
+    const isPasswordCorrect = existingUser
+      ? await bcrypt.compare(password, existingUser.password)
+      : false;
 
     if (!isPasswordCorrect) {
-      return res.status(401).json({
-        message: "Invalid credentials",
-      });
+      return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: existingUser._id }, process.env.JWT_SECRET, {
-      expiresIn: "24h",
-    });
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    });
+    await Session.create({ user: existingUser._id });
+    setAuthCookie(res, signToken(existingUser._id));
 
     res.status(200).json({
       message: "Login successful",
@@ -105,32 +96,23 @@ const login = async (req, res) => {
         id: existingUser._id,
         name: existingUser.name,
         email: existingUser.email,
+        role: existingUser.role,
       },
     });
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
+    console.log("Login error:", error);
+    res.status(500).json({ message: "Internal server error" });
   }
 };
+
 const logout = async (req, res) => {
-  try {
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    });
-    res.status(200).json({ message: "Logout successful" });
-  } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
-  }
+  res.clearCookie("token", cookieOptions);
+  res.status(200).json({ message: "Logout successful" });
 };
+
 const getme = async (req, res) => {
   try {
-    const { id } = req.user;
-    const userdata = await User.findById(id).select("-password");
+    const userdata = await User.findById(req.user.id).select("-password");
 
     if (!userdata) {
       return res.status(404).json({ message: "User not found" });
@@ -143,4 +125,4 @@ const getme = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getme , logout };
+module.exports = { register, login, getme, logout };

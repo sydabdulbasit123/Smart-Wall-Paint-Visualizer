@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { LoginUser, logoutUser, registerUser } from "../services/auth.service";
 
-const useauth = () => {
+const useAuth = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -54,4 +54,4 @@ const useauth = () => {
   return { registerhandler, loading, error, loginhandler, logouthandler };
 };
 
-export default useauth;
+export default useAuth;

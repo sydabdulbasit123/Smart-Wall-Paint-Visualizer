@@ -1,8 +1,8 @@
-const mongooes = require("mongoose");
+const mongoose = require("mongoose");
 
 const connectDB = async () => {
   try {
-    await mongooes.connect(process.env.MONGODB_URI);
+    await mongoose.connect(process.env.MONGODB_URI);
     console.log("MongoDB Connected Successfully!");
   } catch (error) {
     console.error("Database Connection Failed:", error);
@@ -10,4 +10,4 @@ const connectDB = async () => {
   }
 };
 
-module.exports = connectDB
+module.exports = connectDB;

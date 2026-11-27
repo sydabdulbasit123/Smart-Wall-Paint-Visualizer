@@ -1,17 +1,18 @@
 const multer = require("multer");
 
-const storage = multer.memoryStorage();
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024, // 5MB
+    fieldSize: 2 * 1024 * 1024, // design layer JSON
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) {
+    if (["image/jpeg", "image/png"].includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error("Only image files are allowed"));
+      const error = new Error("Only JPG and PNG images are allowed");
+      error.status = 400;
+      cb(error);
     }
   },
 });
